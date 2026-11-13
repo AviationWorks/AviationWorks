@@ -11,6 +11,172 @@ function hexAlpha(hex, a) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
+/* ── Code key, APU Premium colours, sortable tables, month-over-month charts ── */
+
+// What each Premium / Reserve / APU code means (shown under the charts).
+const CODE_INFO = {
+  'PM': 'Premium Flying at 50% – Lineholder. Awarded from TTS, DOTC, or Aggressive Pickup',
+  'OG': 'Over Guarantee – Reserve only (paid straight time, commonly counted as Premium)',
+  'PR': 'Premium Flying at 50% – Reserve. Awarded through DOTC or Aggressive Pickup',
+  'PH': 'Aggressive Pickup (Premium family)',
+  'P7': 'Aggressive Pickup (Premium family)',
+  'HP': 'Aggressive Pickup (Premium family)',
+  '7P': 'Aggressive Pickup (Premium family)',
+  'LA': 'APU Premium – Lineholder Premium (50%) via Aggressive Pickup',
+  'AE': 'APU Premium – Reserve Premium (50%) via Aggressive Pickup',
+  'AL': 'Aggressive Pickup – Lineholder, Base Rate (Pay and Credit)',
+  'AH': 'Aggressive Pickup – Lineholder. Pick-up over cancelled Trip Footprint (Obligation met); Pay Only',
+  'AG': 'Aggressive Pickup – Reserves. Pay Only, Over Guarantee',
+  'RF': 'Reserve Flying (Awards/Assignments)',
+};
+
+// APU Premium (LA, AE) is Premium picked up through Aggressive Pickup, so it is
+// drawn with green (Premium) and purple (APU) stripes. The Premium and APU tabs
+// both use these, so the two codes look the same on both tabs.
+const APU_PREMIUM_STYLE = {
+  // Lime base with thin dark-purple stripes: lime stands out against the APU purples
+  // and is a different hue from the Premium greens; the purple stripes mark APU.
+  'LA': { c1: '#84cc16', c2: '#3b0764', border: '#365314' },
+  'AE': { c1: '#d9f99d', c2: '#6b21a8', border: '#4d7c0f' },
+};
+const _stripeCache = {};
+function apuPremiumFill(code) {
+  const st = APU_PREMIUM_STYLE[code];
+  if (!st) return null;
+  if (_stripeCache[code]) return _stripeCache[code];
+  const c = document.createElement('canvas');
+  c.width = 10; c.height = 10;
+  const x = c.getContext('2d');
+  x.fillStyle = st.c1; x.fillRect(0, 0, 10, 10);
+  x.strokeStyle = st.c2; x.lineWidth = 2.2;
+  x.beginPath();
+  x.moveTo(-5, 5);  x.lineTo(5, -5);
+  x.moveTo(0, 10);  x.lineTo(10, 0);
+  x.moveTo(5, 15);  x.lineTo(15, 5);
+  x.stroke();
+  _stripeCache[code] = x.createPattern(c, 'repeat');
+  return _stripeCache[code];
+}
+function apuPremiumBorder(code) {
+  return APU_PREMIUM_STYLE[code] ? APU_PREMIUM_STYLE[code].border : null;
+}
+function apuPremiumSwatchCSS(code) {
+  const st = APU_PREMIUM_STYLE[code];
+  return 'background:repeating-linear-gradient(135deg,' + st.c1 + ' 0 4px,' + st.c2 + ' 4px 6px);'
+       + 'border:1px solid ' + st.border;
+}
+
+// Key under a chart: swatch, code, description and (if not 1.0x) the pay rate.
+function renderCodeKey(elId, codes, swatchCSS, payMult) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!codes.length) { el.innerHTML = ''; return; }
+  el.innerHTML = codes.map(function(c) {
+    const mult = (payMult && payMult[c]) ? payMult[c] : 1;
+    const pay  = mult !== 1 ? ' <span style="white-space:nowrap">&middot; pays ' + mult + '&times;</span>' : '';
+    return '<div class="code-key-row">'
+      + '<span class="code-key-sw" style="' + swatchCSS(c) + '"></span>'
+      + '<span class="code-key-code">' + c + '</span>'
+      + '<span>' + (CODE_INFO[c] || '') + pay + '</span></div>';
+  }).join('');
+}
+
+// Click a header to sort the rows of a table (click again to reverse). The sort
+// is re-applied whenever the rows are redrawn (e.g. after a filter change).
+function makeSortable(tbodyId) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  const table = tbody.closest('table');
+  if (!table) return;
+  const ths = Array.from(table.querySelectorAll('thead th'));
+  let col = -1, dir = 1;
+  function key(td) {
+    const t = (td ? td.textContent : '').trim().replace(/,/g, '');
+    const hm = t.match(/^(-?)([0-9]+):([0-9]{2})$/);
+    if (hm) return (hm[1] ? -1 : 1) * (Number(hm[2]) * 60 + Number(hm[3]));
+    if (/^[-+]?[0-9]*[.]?[0-9]+%?$/.test(t)) return parseFloat(t);
+    return t.toLowerCase();
+  }
+  function cmp(a, b) {
+    const x = key(a.cells[col]), y = key(b.cells[col]);
+    if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
+    if (typeof x === 'number') return -1;           // numbers before blanks/dashes
+    if (typeof y === 'number') return 1;
+    return x.localeCompare(y, undefined, { numeric: true }) * dir;
+  }
+  const obs = new MutationObserver(apply);
+  function apply() {
+    if (col < 0) return;
+    const rows = Array.from(tbody.rows);
+    if (rows.length < 2) return;
+    obs.disconnect();
+    rows.sort(cmp);
+    rows.forEach(function(r, i) {
+      r.style.background = i % 2 === 1 ? 'var(--gray0)' : '';
+      tbody.appendChild(r);
+    });
+    obs.observe(tbody, { childList: true });
+  }
+  ths.forEach(function(th, i) {
+    th.classList.add('sortable');
+    th.title = 'Click to sort';
+    const ind = document.createElement('span');
+    ind.className = 'sort-ind';
+    th.appendChild(ind);
+    th.addEventListener('click', function() {
+      if (col === i) {
+        dir = -dir;
+      } else {
+        col = i;
+        // Numbers (trips, pay) start highest-first; text starts A-Z.
+        const first = tbody.rows[0] ? key(tbody.rows[0].cells[i]) : '';
+        dir = typeof first === 'number' ? -1 : 1;
+      }
+      ths.forEach(function(h) { const s = h.querySelector('.sort-ind'); if (s) s.textContent = ''; });
+      ind.textContent = dir === 1 ? '▲' : '▼';
+      apply();
+    });
+  });
+  obs.observe(tbody, { childList: true });
+}
+
+// Small line chart drawn above a Month-over-Month table, from the same numbers.
+// series: [{ label, data, color, unit, axis: 'y' | 'y1' }]
+const _momCharts = {};
+function momLineChart(canvasId, months, series) {
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  if (_momCharts[canvasId]) { _momCharts[canvasId].destroy(); delete _momCharts[canvasId]; }
+  const right = series.find(function(x) { return x.axis === 'y1'; });
+  const axisTitle = function(t) { return { display: true, text: t, font: { size: 10 }, color: '#7a8aab' }; };
+  _momCharts[canvasId] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: series.map(function(x) {
+        return { label: x.label, data: x.data, yAxisID: x.axis || 'y',
+                 borderColor: x.color, backgroundColor: hexAlpha(x.color, .15),
+                 borderWidth: 2, pointRadius: 3, tension: .25, fill: false };
+      })
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: series.length > 1, position: 'bottom',
+                  labels: { boxWidth: 12, font: { size: 10 } } },
+        tooltip: { mode: 'index', intersect: false }
+      },
+      scales: {
+        x:  { ticks: { font: { size: 9 } } },
+        y:  { beginAtZero: true, title: axisTitle(series[0].unit), ticks: { font: { size: 10 } } },
+        y1: right ? { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false },
+                      title: axisTitle(right.unit), ticks: { font: { size: 10 } } }
+                  : { display: false }
+      }
+    }
+  });
+}
+
 /* ── Generic helpers ── */
 
 function makeLineChart(canvasId, rows, col_keys, title) {
@@ -287,6 +453,7 @@ function updateCards(D, month, base, aircraft, seat, region) {
   }
   if (D.apu_page) {
     D.apu_page.daily.forEach(r => {
+      if (r.apu_premium)                                 return;   // LA/AE count as Premium here
       if (r.month    !== month)                          return;
       if (base     !== 'All' && r.base     !== base)     return;
       if (aircraft !== 'All' && r.aircraft !== aircraft) return;
@@ -795,6 +962,7 @@ function initRF(D) {
     let rfApuTotal = 0;
     if (D.apu_page) {
       D.apu_page.daily.forEach(r => {
+        if (r.apu_premium) return;   // LA/AE count as Premium here
         if (!rfFilter(r, month, base, ac, seat, region)) return;
         rfApuTotal += r.count;
       });
@@ -1034,15 +1202,11 @@ function initRF(D) {
         const datasets = [
           {
             label: 'Reserve Trips',
+            type: 'bar',
             data:  chartPts.map(d => d.rf),
-            borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245,158,11,.10)',
-            borderWidth: 1.5,
-            pointRadius: chartPts.map(ptRadius),
-            pointBackgroundColor: chartPts.map(ptColor),
-            pointBorderColor:     chartPts.map(ptColor),
-            tension: 0.3,
-            fill: true,
+            backgroundColor: chartPts.map(d => hexAlpha(ptColor(d), (d.heavyUser || d.avoider) ? .9 : .6)),
+            borderWidth: 0,
+            barPercentage: 1.0, categoryPercentage: 0.9,
             order: 3,
           }
         ];
@@ -1065,7 +1229,7 @@ function initRF(D) {
           }
         }
         rfsChart = new Chart(senCtx, {
-          type: 'line',
+          type: 'bar',
           data: { labels: chartPts.map(d => d.seniority), datasets },
           options: {
             responsive: true, maintainAspectRatio: false,
@@ -1165,6 +1329,11 @@ function initRF(D) {
   const rfpStSel  = populate('rfp-seat-sel',     P.seats,    'All');
   const rfpRgSel  = populate('rfp-region-sel',   P.regions,  'All');
 
+  // Code keys (Reserve is a single code) and sortable seniority table
+  renderCodeKey('rf-code-key',  ['RF'], () => 'background:rgba(199,91,0,.75);border:1px solid #c75b00', null);
+  renderCodeKey('rfs-code-key', ['RF'], () => 'background:rgba(199,91,0,.75);border:1px solid #c75b00', null);
+  makeSortable('rfs-tbody');
+
   function refreshRFDeltaTable() {
     const base = rfpBasSel.value, ac = rfpAcSel.value,
           seat = rfpStSel.value,  region = rfpRgSel.value;
@@ -1228,7 +1397,7 @@ function initRF(D) {
       let dtFmt = '—', dtPct = '—', dtArrow = '—', dtColor = 'inherit';
       if (diffTrips !== null) {
         dtFmt   = (diffTrips >= 0 ? '+' : '') + diffTrips.toLocaleString();
-        dtPct   = (pctTrips  >= 0 ? '+' : '') + pctTrips.toFixed(1) + '%';
+        dtPct   = pctTrips === null ? '—' : (pctTrips  >= 0 ? '+' : '') + pctTrips.toFixed(1) + '%';
         dtColor = diffTrips > 0 ? '#15803d' : diffTrips < 0 ? '#b91c1c' : 'inherit';
         dtArrow = diffTrips > 0 ? '&#9650;' : diffTrips < 0 ? '&#9660;' : '&#9644;';
       }
@@ -1243,7 +1412,7 @@ function initRF(D) {
       let dhFmt = '—', dhPct = '—', dhArrow = '—', dhColor = 'inherit';
       if (diffMins !== null) {
         dhFmt   = (diffMins >= 0 ? '+' : '') + minsToHHMM(diffMins);
-        dhPct   = (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+        dhPct   = diffPct === null ? '—' : (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
         dhColor = diffMins > 0 ? '#15803d' : diffMins < 0 ? '#b91c1c' : 'inherit';
         dhArrow = diffMins > 0 ? '&#9650;' : diffMins < 0 ? '&#9660;' : '&#9644;';
       }
@@ -1265,6 +1434,12 @@ function initRF(D) {
     });
     html += '</tbody></table>';
     wrap.innerHTML = html;
+    momLineChart('rf-mom-chart', months, [
+      { label: 'Reserve trips', unit: 'Trips', color: '#c75b00',
+        data: months.map(mo => tripsByMonth[mo]) },
+      { label: 'Reserve hours', unit: 'Hours', color: '#2563a8', axis: 'y1',
+        data: months.map(mo => Math.round(minsByMonth[mo] / 60 * 10) / 10) },
+    ]);
   }
 
   let rfPayChart = null;
@@ -1438,6 +1613,12 @@ function initPM(D) {
     'AE': { bg: 'rgba(94,234,212,.80)',  border: '#14b8a6' },
   };
   const PM_CODE_ORDER = ['PM','OG','PR','PH','P7','HP','7P','LA','AE'];
+  // LA/AE use the shared green/purple APU Premium stripes (same as the APU tab).
+  const pmFill   = code => apuPremiumFill(code)   || (PM_CODE_COLORS[code] || { bg: 'rgba(52,211,153,.7)' }).bg;
+  const pmBorder = code => apuPremiumBorder(code) || (PM_CODE_COLORS[code] || { border: '#15803d' }).border;
+  const pmSwatch = code => APU_PREMIUM_STYLE[code] ? apuPremiumSwatchCSS(code)
+                         : 'background:' + pmFill(code) + ';border:1px solid ' + pmBorder(code);
+  makeSortable('sen-tbody');
 
   function refreshPMAnalysis() {
     const month  = pmMonSel.value, base = pmBasSel.value,
@@ -1467,6 +1648,7 @@ function initPM(D) {
     }
     if (D.apu_page) {
       D.apu_page.daily.forEach(r => {
+        if (r.apu_premium) return;   // LA/AE are already in the Premium total
         if (!pmFilter(r, month, base, ac, seat, region)) return;
         apuTotal += r.count;
       });
@@ -1503,11 +1685,13 @@ function initPM(D) {
     const datasets = activeCodes.map(code => ({
       label: code,
       data:  days.map(d => dayCodeMap[d][code] || 0),
-      backgroundColor: (PM_CODE_COLORS[code] || { bg: 'rgba(52,211,153,.7)' }).bg,
-      borderColor:     (PM_CODE_COLORS[code] || { border: '#15803d' }).border,
+      backgroundColor: pmFill(code),
+      borderColor:     pmBorder(code),
       borderWidth: 1,
       stack: 'pm',
     }));
+
+    renderCodeKey('pm-code-key', activeCodes, pmSwatch, D.pay_mult);
 
     if (pmBarChart) pmBarChart.destroy();
     const barCtx = document.getElementById('pm-monthly-bar');
@@ -1569,7 +1753,7 @@ function initPM(D) {
       if (region !== 'All' && r.region   !== region) return false;
       return true;
     });
-    rows.sort((a, b) => b.pay_mins - a.pay_mins);
+    rows.sort((a, b) => b.paid_mins - a.paid_mins);
 
     // ── Stacked line chart: x = seniority (high→low), stacked by Premium code ──
     // Build senCodeMap[seniority][code] = {pm_count, mins}
@@ -1601,14 +1785,14 @@ function initPM(D) {
     const senDatasets = activeSenCodes.map(code => ({
       label: code,
       data:  senKeys.map(k => senCodeMap[k][code] ? senCodeMap[k][code].pm : 0),
-      borderColor:     (PM_CODE_COLORS[code] || { border: '#15803d' }).border,
-      backgroundColor: (PM_CODE_COLORS[code] || { bg: 'rgba(52,211,153,.15)' }).bg,
-      borderWidth: 1.5,
-      pointRadius: senKeys.length > 80 ? 0 : 3,
-      tension: 0.3,
-      fill: true,
+      borderColor:     pmBorder(code),
+      backgroundColor: pmFill(code),
+      borderWidth: APU_PREMIUM_STYLE[code] ? 1 : 0,
+      barPercentage: 1.0, categoryPercentage: 0.9,
       stack: 'sen',
     }));
+
+    renderCodeKey('sen-code-key', activeSenCodes, pmSwatch, D.pay_mult);
 
     if (senChart) { senChart.destroy(); senChart = null; }
     const senCtx = document.getElementById('sen-chart');
@@ -1616,7 +1800,7 @@ function initPM(D) {
       try {
         if (senKeys.length) {
           senChart = new Chart(senCtx, {
-            type: 'line',
+            type: 'bar',
             data: { labels: senKeys, datasets: senDatasets },
             options: {
               responsive: true,
@@ -1674,10 +1858,10 @@ function initPM(D) {
         <td>${r.base}</td><td>${r.aircraft}</td>
         <td>${r.seat}</td><td>${r.region}</td>
         <td style="text-align:right">${r.pm_count.toLocaleString()}</td>
-        <td style="text-align:right;font-family:var(--font-mono)">${r.pay_hhmm}</td>
+        <td style="text-align:right;font-family:var(--font-mono)">${r.paid_hhmm}</td>
       </tr>`;
       totalPM   += r.pm_count;
-      totalMins += r.pay_mins;
+      totalMins += r.paid_mins;
     });
     tbody.innerHTML = html || '<tr><td colspan="7" style="text-align:center;color:var(--gray3)">No data for selected filters</td></tr>';
 
@@ -1722,7 +1906,7 @@ function initPM(D) {
       if (ac     !== 'All' && r.aircraft !== ac)       return;
       if (seat   !== 'All' && r.seat     !== seat)     return;
       if (region !== 'All' && r.region   !== region)   return;
-      minsByMonth[r.month] += r.pay_mins;
+      minsByMonth[r.month] += r.paid_mins;
     });
 
     const wrap = document.getElementById('pm-pay-delta-wrap');
@@ -1730,7 +1914,7 @@ function initPM(D) {
     let html = `<table style="font-size:.8rem;border-collapse:collapse;min-width:480px">
       <thead><tr>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:left">Month</th>
-        <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Total Hours</th>
+        <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Pay Hours</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Change (HH:MM)</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Change (%)</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:center">Trend</th>
@@ -1745,7 +1929,7 @@ function initPM(D) {
       let deltaHHMM = '—', deltaPct = '—', arrow = '—', deltaColor = 'inherit';
       if (diffMins !== null) {
         deltaHHMM  = (diffMins >= 0 ? '+' : '') + minsToHHMM(diffMins);
-        deltaPct   = (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+        deltaPct   = diffPct === null ? '—' : (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
         deltaColor = diffMins >= 0 ? '#15803d' : '#b91c1c';
         arrow      = diffMins > 0 ? '&#9650;' : diffMins < 0 ? '&#9660;' : '&#9644;';
       }
@@ -1759,6 +1943,10 @@ function initPM(D) {
     });
     html += '</tbody></table>';
     wrap.innerHTML = html;
+    momLineChart('pm-mom-chart', months, [
+      { label: 'Premium pay hours', unit: 'Pay hours', color: '#15803d',
+        data: months.map(mo => Math.round(minsByMonth[mo] / 60 * 10) / 10) },
+    ]);
   }
 
   // Bid group chart — filtered by all 5 selectors including Month
@@ -1775,7 +1963,7 @@ function initPM(D) {
       if (seat   !== 'All' && r.seat     !== seat)   return;
       if (region !== 'All' && r.region   !== region) return;
       const key = [r.base, r.aircraft, r.seat, r.region].join('/');
-      bidMap[key] = (bidMap[key] || 0) + r.pay_mins;
+      bidMap[key] = (bidMap[key] || 0) + r.paid_mins;
     });
     const keys = Object.keys(bidMap).sort((a,b) => bidMap[b]-bidMap[a]);
     const data = keys.map(k => Math.round(bidMap[k] / 60 * 10) / 10);
@@ -1787,7 +1975,7 @@ function initPM(D) {
         data: {
           labels: keys,
           datasets: [{
-            label: 'Premium Pay (hrs)',
+            label: 'Premium Pay (hrs, 1.5x for PM/PR/LA/AE)',
             data,
             backgroundColor: 'rgba(37,99,168,.7)',
             borderColor: '#2563a8',
@@ -1844,7 +2032,13 @@ function initAPU(D) {
     'AH': { bg: 'rgba(167,139,250,.75)', border: '#a78bfa' },
     'AG': { bg: 'rgba(196,181,253,.80)', border: '#c4b5fd' },
   };
-  const APU_CODE_ORDER = ['AL','AH','AG'];
+  // APU Premium (LA, AE): shared green/purple stripes, same as the Premium tab.
+  const APU_CODE_ORDER = ['AL','AH','AG','LA','AE'];
+  const apuFill   = code => apuPremiumFill(code)   || (APU_CODE_COLORS[code] || { bg: 'rgba(124,58,237,.7)' }).bg;
+  const apuBorder = code => apuPremiumBorder(code) || (APU_CODE_COLORS[code] || { border: '#7c3aed' }).border;
+  const apuSwatch = code => APU_PREMIUM_STYLE[code] ? apuPremiumSwatchCSS(code)
+                          : 'background:' + apuFill(code) + ';border:1px solid ' + apuBorder(code);
+  makeSortable('apus-tbody');
 
   function populate(id, options, def) {
     const sel = document.getElementById(id);
@@ -1993,10 +2187,12 @@ function initAPU(D) {
     const datasets = activeCodes.map(code => ({
       label: code,
       data:  days.map(d => dayCodeMap[d][code] || 0),
-      backgroundColor: (APU_CODE_COLORS[code] || { bg: 'rgba(124,58,237,.7)' }).bg,
-      borderColor:     (APU_CODE_COLORS[code] || { border: '#7c3aed' }).border,
+      backgroundColor: apuFill(code),
+      borderColor:     apuBorder(code),
       borderWidth: 1, stack: 'apu',
     }));
+
+    renderCodeKey('apu-code-key', activeCodes, apuSwatch, D.pay_mult);
 
     if (apuBarChart) apuBarChart.destroy();
     const barCtx = document.getElementById('apu-monthly-bar');
@@ -2080,19 +2276,21 @@ function initAPU(D) {
     const senDatasets = activeSenCodes.map(code => ({
       label: code,
       data:  senKeys.map(k => senCodeMap[k][code] ? senCodeMap[k][code].apu : 0),
-      borderColor:     (APU_CODE_COLORS[code] || { border: '#7c3aed' }).border,
-      backgroundColor: (APU_CODE_COLORS[code] || { bg: 'rgba(124,58,237,.15)' }).bg,
-      borderWidth: 1.5,
-      pointRadius: senKeys.length > 80 ? 0 : 3,
-      tension: 0.3, fill: true, stack: 'apusen',
+      borderColor:     apuBorder(code),
+      backgroundColor: apuFill(code),
+      borderWidth: APU_PREMIUM_STYLE[code] ? 1 : 0,
+      barPercentage: 1.0, categoryPercentage: 0.9,
+      stack: 'apusen',
     }));
+
+    renderCodeKey('apus-code-key', activeSenCodes, apuSwatch, D.pay_mult);
 
     if (apusSenChart) { apusSenChart.destroy(); apusSenChart = null; }
     const senCtx = document.getElementById('apus-chart');
     if (senCtx && senKeys.length) {
       try {
         apusSenChart = new Chart(senCtx, {
-          type: 'line',
+          type: 'bar',
           data: { labels: senKeys, datasets: senDatasets },
           options: {
             responsive: true, maintainAspectRatio: false,
@@ -2139,10 +2337,10 @@ function initAPU(D) {
         <td>${r.base}</td><td>${r.aircraft}</td>
         <td>${r.seat}</td><td>${r.region}</td>
         <td style="text-align:right">${r.apu_count.toLocaleString()}</td>
-        <td style="text-align:right;font-family:var(--font-mono)">${r.pay_hhmm}</td>
+        <td style="text-align:right;font-family:var(--font-mono)">${r.paid_hhmm}</td>
       </tr>`;
       totalAPU  += r.apu_count;
-      totalMins += r.pay_mins;
+      totalMins += r.paid_mins;
     });
     tbody.innerHTML = html || '<tr><td colspan="7" style="text-align:center;color:var(--gray3)">No data for selected filters</td></tr>';
     if (tfoot) {
@@ -2179,14 +2377,14 @@ function initAPU(D) {
       if (ac     !== 'All' && r.aircraft !== ac)     return;
       if (seat   !== 'All' && r.seat     !== seat)   return;
       if (region !== 'All' && r.region   !== region) return;
-      minsByMonth[r.month] += r.pay_mins;
+      minsByMonth[r.month] += r.paid_mins;
     });
     const wrap = document.getElementById('apu-pay-delta-wrap');
     if (!wrap || !months.length) return;
     let html = `<table style="font-size:.8rem;border-collapse:collapse;min-width:480px">
       <thead><tr>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:left">Month</th>
-        <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Total Hours</th>
+        <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Pay Hours</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Change (HH:MM)</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:right">Change (%)</th>
         <th style="background:var(--navy);color:#fff;padding:6px 12px;text-align:center">Trend</th>
@@ -2201,7 +2399,7 @@ function initAPU(D) {
       let deltaHHMM = '—', deltaPct = '—', arrow = '—', clr = 'inherit';
       if (diffMins !== null) {
         deltaHHMM = (diffMins >= 0 ? '+' : '') + minsToHHMM(diffMins);
-        deltaPct  = (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
+        deltaPct  = diffPct === null ? '—' : (diffPct  >= 0 ? '+' : '') + diffPct.toFixed(1) + '%';
         clr       = diffMins >= 0 ? '#15803d' : '#b91c1c';
         arrow     = diffMins > 0 ? '&#9650;' : diffMins < 0 ? '&#9660;' : '&#9644;';
       }
@@ -2215,6 +2413,10 @@ function initAPU(D) {
     });
     html += '</tbody></table>';
     wrap.innerHTML = html;
+    momLineChart('apu-mom-chart', months, [
+      { label: 'APU pay hours', unit: 'Pay hours', color: '#7c3aed',
+        data: months.map(mo => Math.round(minsByMonth[mo] / 60 * 10) / 10) },
+    ]);
   }
 
   let apupPayChart = null;
@@ -2230,7 +2432,7 @@ function initAPU(D) {
       if (seat   !== 'All' && r.seat     !== seat)   return;
       if (region !== 'All' && r.region   !== region) return;
       const key = [r.base, r.aircraft, r.seat, r.region].join('/');
-      bidMap[key] = (bidMap[key] || 0) + r.pay_mins;
+      bidMap[key] = (bidMap[key] || 0) + r.paid_mins;
     });
     const keys = Object.keys(bidMap).sort((a, b) => bidMap[b] - bidMap[a]);
     const data = keys.map(k => Math.round(bidMap[k] / 60 * 10) / 10);
@@ -2240,7 +2442,7 @@ function initAPU(D) {
       apupPayChart = new Chart(ctx, {
         type: 'bar',
         data: { labels: keys, datasets: [{
-          label: 'APU Pay (hrs)', data,
+          label: 'APU Pay (hrs, LA/AE at 1.5x)', data,
           backgroundColor: 'rgba(124,58,237,.70)',
           borderColor: '#7c3aed', borderWidth: 1
         }]},
@@ -2381,6 +2583,148 @@ function initFT(D) {
 }
 
 /* ── Insights page ─────────────────────────────────────────────── */
+/* ── Insights: "Who's getting Premium?" and "Who's getting APU?" ── */
+window.insightRenderers = window.insightRenderers || {};
+function initWhoTopics(D) {
+  var INS = D.insights || {};
+  var P = INS.premium_who, A = INS.apu_who;
+  var el = function(id){ return document.getElementById(id); };
+  var BAND_CLR = ['#1e3a8a', '#60a5fa', '#cbd5e1'];
+  var LINE_CLR = ['#1e3a8a', '#3b82f6', '#94a3b8'];
+  var th = function(t, a){ return '<th style="background:var(--navy);color:#fff;padding:5px 8px;text-align:' + (a || 'right') + ';white-space:nowrap">' + t + '</th>'; };
+  var td = function(v, s){ return '<td style="padding:4px 8px;' + (s || 'text-align:right') + '">' + v + '</td>'; };
+  var tbl = function(head, rows){ return '<table style="font-size:.8rem;border-collapse:collapse;width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table>'; };
+  var zebra = function(i){ return i % 2 ? ' style="background:var(--gray0)"' : ''; };
+  var pc = function(v){ return v == null ? '—' : v.toFixed(0) + '%'; };
+  var sg = function(v){ return (v > 0 ? '+' : '') + v.toFixed(0); };
+  var money = function(v){ return '$' + Math.round(v).toLocaleString(); };
+  var stName = function(x){ return td('<strong>' + x.status + '</strong>', 'text-align:left'); };
+  var three = function(sh){ return td(pc(sh[0]), 'text-align:right;font-weight:700') + td(pc(sh[1])) + td(pc(sh[2])); };
+  var bullets = function(id, arr){ var e = el(id); if (e) e.innerHTML = (arr || []).map(function(t){ return '<li>' + t + '</li>'; }).join(''); };
+  var put = function(id, html){ var e = el(id); if (e) e.innerHTML = html; };
+
+  function shareChart(id, labels, shares) {
+    var ctx = el(id); if (!ctx) return;
+    new Chart(ctx, { type: 'bar',
+      data: { labels: labels, datasets: ['Senior third', 'Mid third', 'Junior third'].map(function(n, b){
+        return { label: n, data: shares.map(function(s){ return s[b]; }), backgroundColor: BAND_CLR[b], stack: 's' }; }) },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+          tooltip: { callbacks: { label: function(it){ return it.dataset.label + ': ' + it.raw.toFixed(1) + '%'; } } } },
+        scales: { x: { stacked: true, max: 100, ticks: { callback: function(v){ return v + '%'; }, font: { size: 10 } } },
+                  y: { stacked: true, ticks: { font: { size: 10 } } } } } });
+  }
+
+  function seasonChart(id, seas) {
+    var ctx = el(id); if (!ctx) return;
+    var ds = ['Senior third', 'Mid third', 'Junior third'].map(function(n, b){
+      return { label: n, data: seas.months.map(function(r){ return r.hrs[b]; }), borderColor: LINE_CLR[b],
+               backgroundColor: 'transparent', borderWidth: 2, pointRadius: 3, tension: .25 }; });
+    ds.push({ label: 'All pilots', data: seas.months.map(function(r){ return r.all; }), borderColor: '#15803d',
+              borderDash: [5, 4], borderWidth: 2, pointRadius: 0, tension: .25, backgroundColor: 'transparent' });
+    new Chart(ctx, { type: 'line', data: { labels: seas.months.map(function(r){ return r.month; }), datasets: ds },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+          tooltip: { mode: 'index', intersect: false, callbacks: { label: function(it){ return it.dataset.label + ': ' + it.raw.toFixed(1) + ' paid hrs/pilot'; } } } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Paid hrs per pilot', font: { size: 10 }, color: '#7a8aab' }, ticks: { font: { size: 10 } } },
+                  x: { ticks: { font: { size: 10 } } } } } });
+  }
+
+  // Per-pilot monthly expectations by third, for every status
+  function perBandTable(S, what) {
+    var rows = '';
+    S.statuses.forEach(function(x, i){
+      var c = x.cuts, rng = [c[0] + '–' + (c[1] - 1), c[1] + '–' + (c[2] - 1), c[2] + '–' + c[3]];
+      x.per_band.forEach(function(b, k){
+        rows += '<tr' + zebra(i) + '>'
+          + (k === 0 ? '<td rowspan="3" style="padding:4px 8px;text-align:left;vertical-align:top"><strong>' + x.status + '</strong></td>' : '')
+          + td(b.band, 'text-align:left') + td(rng[k], 'text-align:left;font-family:var(--font-mono)')
+          + td(b.trips_mo.toFixed(2)) + td(b.hrs_mo.toFixed(1)) + td(money(b.usd_mo)) + '</tr>';
+      });
+    });
+    return tbl(th('Status', 'left') + th('Third', 'left') + th('Seniority #', 'left')
+      + th(what + ' trips / mo') + th('Paid hrs / mo') + th('≈ Pay / mo'), rows);
+  }
+
+  // Which third a seniority number falls in for each status today
+  function bandOf(c, n) {
+    if (n < c[0]) return { b: 0, note: 'senior to everyone in this status' };
+    if (n > c[3]) return { b: 2, note: 'junior to everyone in this status today' };
+    return { b: n < c[1] ? 0 : n < c[2] ? 1 : 2, note: '' };
+  }
+  function lookup(S, inputId, outId) {
+    var inp = el(inputId), out = el(outId); if (!inp || !out) return;
+    function go() {
+      var n = parseInt(inp.value, 10);
+      if (!n) { out.innerHTML = '<p class="note" style="margin-top:6px">Enter a seniority number to compare the four statuses.</p>'; return; }
+      var res = S.statuses.map(function(x){ var r = bandOf(x.cuts, n); return { x: x, r: r, pb: x.per_band[r.b] }; });
+      var best = res.reduce(function(a, b){ return b.pb.usd_mo > a.pb.usd_mo ? b : a; });
+      var rows = res.map(function(o, i){
+        var hi = o === best ? ';font-weight:700;color:#15803d' : '';
+        return '<tr' + zebra(i) + '>' + stName(o.x)
+          + td(o.pb.band + (o.r.note ? ' <span style="color:var(--gray3);font-size:.72rem">(' + o.r.note + ')</span>' : ''), 'text-align:left')
+          + td(o.pb.trips_mo.toFixed(2), 'text-align:right' + hi) + td(o.pb.hrs_mo.toFixed(1), 'text-align:right' + hi)
+          + td(money(o.pb.usd_mo), 'text-align:right' + hi) + '</tr>';
+      }).join('');
+      out.innerHTML = tbl(th('Status', 'left') + th('Your third', 'left') + th('Trips / mo') + th('Paid hrs / mo') + th('≈ Premium pay / mo'), rows)
+        + '<p class="note" style="margin-top:6px">Most Premium for #' + n + ': <strong>' + best.x.status + '</strong> (' + best.pb.band.toLowerCase()
+        + ' third, ' + money(best.pb.usd_mo) + '/mo average).</p>';
+    }
+    inp.addEventListener('input', go); go();
+  }
+
+  // ── Who's getting Premium? ──
+  if (P) {
+    put('pw-bottom', P.bottom_line || '');
+    put('pw-scope', P.period + ' · 737 and 320, CA and FO · thirds of each status on the ' + P.roster_label + ' seniority list');
+    put('pw-s1', tbl(th('Status', 'left') + th('Senior') + th('Mid') + th('Junior') + th('Tilt (pts)') + th('Reading', 'left'),
+      P.statuses.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + three(x.shares) + td(sg(x.tilt))
+        + td(x.strength + (x.significant ? '' : ' (not significant)'), 'text-align:left') + '</tr>'; }).join('')));
+    put('pw-s2-note', 'Every pilot in the status counted, including those with no Premium (' + P.cluster_window + ').');
+    put('pw-s2', tbl(th('Status', 'left') + th('Pilots') + th('Picked up any') + th('Trips per picker') + th('Busiest 10% of pickers took'),
+      P.statuses.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + td(x.pilots.toLocaleString()) + td(pc(x.pickers_pct))
+        + td(x.trips_per_picker.toFixed(1)) + td(pc(x.top10_share)) + '</tr>'; }).join('')));
+    put('pw-s3', tbl(th('Status', 'left') + th('Line: Senior') + th('Mid') + th('Junior') + th('Reserve: Senior') + th('Mid') + th('Junior'),
+      P.statuses.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + three(x.sub.line) + three(x.sub.res) + '</tr>'; }).join('')));
+    put('pw-s4', perBandTable(P, 'Premium'));
+    lookup(P, 'pw-num', 'pw-lookup');
+    bullets('pw-s6-notes', P.seasonality.notes);
+    var pDrawn = false;
+    window.insightRenderers['premium-who'] = function(){
+      if (pDrawn) return; pDrawn = true;
+      shareChart('pw-s1-chart', P.statuses.map(function(x){ return x.status; }), P.statuses.map(function(x){ return x.shares; }));
+      seasonChart('pw-s6-chart', P.seasonality);
+    };
+  }
+
+  // ── Who's getting APU? ──
+  if (A) {
+    put('aw-bottom', A.bottom_line || '');
+    put('aw-scope', A.period + ' · 737 and 320, CA and FO · APU = AL, AH, AG plus APU Premium LA, AE · Premium compared over the same months');
+    var verdict = function(v){ return v === 'fairer' ? '<strong style="color:#15803d">APU fairer</strong>'
+      : v === 'less fair' ? '<strong style="color:#b91c1c">APU more senior</strong>' : 'About the same'; };
+    put('aw-s1', tbl(th('Status', 'left') + th('Premium: Senior') + th('Mid') + th('Junior') + th('APU: Senior') + th('Mid') + th('Junior')
+        + th('Tilt P / APU') + th('Result', 'left'),
+      A.compare.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + three(x.prem_shares) + three(x.apu_shares)
+        + td(sg(x.prem_tilt) + ' / ' + sg(x.apu_tilt)) + td(verdict(x.verdict), 'text-align:left') + '</tr>'; }).join('')));
+    put('aw-s2-note', 'Every pilot in the status counted (' + A.cluster_window + '). APU has fewer trips than Premium, so fewer pilots get any.');
+    put('aw-s2', tbl(th('Status', 'left') + th('Picked up any: Premium') + th('APU') + th('Busiest 10% took: Premium') + th('APU'),
+      A.compare.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + td(pc(x.prem_pickers_pct)) + td(pc(x.apu_pickers_pct))
+        + td(pc(x.prem_top10)) + td(pc(x.apu_top10)) + '</tr>'; }).join('')));
+    put('aw-s3', perBandTable(A, 'APU'));
+    put('aw-split', tbl(th('Status', 'left') + th('Straight pay (AL/AH/AG): Senior') + th('Trips') + th('APU Premium (LA/AE): Senior') + th('Trips'),
+      A.statuses.map(function(x, i){ return '<tr' + zebra(i) + '>' + stName(x) + td(pc(x.sub.straight[0])) + td(x.sub.straight[3].toLocaleString())
+        + td(pc(x.sub.prem[0])) + td(x.sub.prem[3].toLocaleString()) + '</tr>'; }).join('')));
+    var aDrawn = false;
+    window.insightRenderers['apu-who'] = function(){
+      if (aDrawn) return; aDrawn = true;
+      var labels = [], shares = [];
+      A.compare.forEach(function(x){ labels.push(x.status + ' Premium', x.status + ' APU'); shares.push(x.prem_shares, x.apu_shares); });
+      shareChart('aw-s1-chart', labels, shares);
+    };
+  }
+}
+
 function showInsight(id) {
   document.querySelectorAll('.insight-panel').forEach(function(p) {
     p.classList.remove('active');
@@ -2392,6 +2736,8 @@ function showInsight(id) {
   });
   var panel = document.getElementById('insight-' + id);
   if (panel) panel.classList.add('active');
+  if (id === 'premium-routes' && window.renderPremiumRoutes) window.renderPremiumRoutes();
+  if (window.insightRenderers && window.insightRenderers[id]) window.insightRenderers[id]();
   var topic = document.getElementById('topic-' + id);
   if (topic) {
     topic.style.background  = 'var(--sky)';
@@ -2401,6 +2747,7 @@ function showInsight(id) {
 }
 
 function initInsights(D) {
+  initWhoTopics(D);
   var fp = document.querySelector('.insight-panel');
   if (fp) fp.classList.add('active');
   var INS = D.insights; if (!INS) return;
@@ -2457,7 +2804,7 @@ function initInsights(D) {
     var th=el('s1-thead'),tb=el('s1-tbody'),obs=el('s1-obs');
     if(!th||!tb||!ins.act1_rows) return;
     th.innerHTML='<tr>'+TH('Month','left')
-      +TH('Total Trips')+TH('Reserve','right',NAVY,'#fbd38d')
+      +TH('Total OT Trips')+TH('Reserve','right',NAVY,'#fbd38d')
       +TH('Premium','right',NAVY,'#9ae6b4')+TH('APU','right',NAVY,'#d9b8ff')
       +TH('Other')+'</tr>';
     var html='';
@@ -2486,7 +2833,7 @@ function initInsights(D) {
     var th=el('s2-thead'),tb=el('s2-tbody'),obs=el('s2-obs');
     if(!th||!tb||!ins.act2_rows) return;
     th.innerHTML='<tr>'+TH('Month','left')
-      +TH('Total Trips')+TH('Premium Trips','right',NAVY,'#9ae6b4')
+      +TH('Total OT Trips')+TH('Premium Trips','right',NAVY,'#9ae6b4')
       +TH('MoM Change')+TH('MoM %')
       +TH('PM Rate','right',NAVY,'#9ae6b4')+'</tr>';
     var html=''; var kRow=null;
@@ -2515,15 +2862,48 @@ function initInsights(D) {
         tooltip:{callbacks:{label:function(it){return 'Premium Rate: '+it.raw.toFixed(2)+'%';}}}},
         scales:{y:{beginAtZero:false,ticks:{callback:function(v){return v.toFixed(1)+'%';}}}}}});
     })();
-    if(obs&&kRow){
-      var firstRow=ins.act2_rows[0];
-      obs.textContent=
-        'Premium’s share of total trips fell from '+(firstRow?firstRow.pm_rate.toFixed(2)+'%':'-')
-        +' in '+(firstRow?firstRow.month:'-')+' to '+kRow.pm_rate.toFixed(2)+'% in '+kRow.month
-        +' ('+P(kRow.pm_rate_rel_chg,1)+' relative change). '
-        +'This means Premium lost more than just the trips lost due to a quieter schedule. '
-        +'Let’s compare it to the change in Reserve usage.';
+    if(obs) obs.innerHTML=(ins.act2_notes||[]).map(function(t){return '<li>'+t+'</li>';}).join('');
+  })();
+
+  // ── Topic: Where Premium Comes From (usual route vs APU Premium LA/AE) ──
+  (function(){
+    var R=INS.premium_routes; if(!R||!R.rows) return;
+    if(el('pr-bottom')) el('pr-bottom').innerHTML=R.bottom_line||'';
+    var wrap=el('pr-wrap'), notes=el('pr-notes');
+    if(wrap){
+      var html='<table style="font-size:.8rem;border-collapse:collapse;width:100%"><thead><tr>'
+        +TH('Month','left')+TH('Premium Rate','right',NAVY,'#9ae6b4')
+        +TH('Usual route (PM/PR/OG)')+TH('APU Premium (LA/AE)','right',NAVY,'#d9f99d')
+        +TH('APU Premium share')+'</tr></thead><tbody>';
+      R.rows.forEach(function(r,i){
+        html+='<tr style="'+rowBg(r,i)+'">'
+          +TD(r.month+(r.is_apu?APU_B:'')+(r.month===PROV_MO?PROV_B:''),'text-align:left;font-family:var(--font-mono);font-weight:600')
+          +TD((r.route_rate+r.apu_rate).toFixed(2)+'%','text-align:right;font-weight:700;color:#15803d')
+          +TD(r.route_rate.toFixed(2)+'%','text-align:right;font-family:var(--font-mono)')
+          +TD(r.pm_apu?r.apu_rate.toFixed(2)+'%':'—','text-align:right;font-family:var(--font-mono);color:#4d7c0f')
+          +TD(r.pm_apu?r.apu_share.toFixed(0)+'%':'—','text-align:right')+'</tr>';
+      });
+      wrap.innerHTML=html+'</tbody></table>';
     }
+    if(notes) notes.innerHTML=(R.notes||[]).map(function(t){return '<li>'+t+'</li>';}).join('');
+    // The chart is drawn the first time the topic is opened (a hidden canvas can't be measured).
+    var drawn=false;
+    window.renderPremiumRoutes=function(){
+      if(drawn) return; var ctx=el('pr-chart'); if(!ctx) return; drawn=true;
+      new Chart(ctx,{type:'bar',data:{labels:R.rows.map(function(r){return r.month;}),datasets:[
+        {label:'Usual route (PM/PR/OG)',data:R.rows.map(function(r){return r.route_rate;}),
+         backgroundColor:'rgba(21,128,61,.80)',borderColor:'#15803d',borderWidth:1,stack:'p'},
+        {label:'APU Premium (LA/AE)',data:R.rows.map(function(r){return r.apu_rate;}),
+         backgroundColor:apuPremiumFill('LA'),borderColor:apuPremiumBorder('LA'),borderWidth:1,stack:'p'}
+      ]},options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:10}}},
+          tooltip:{mode:'index',intersect:false,callbacks:{
+            label:function(it){return it.dataset.label+': '+it.raw.toFixed(2)+'%';},
+            footer:function(items){var t=items.reduce(function(a,b){return a+b.raw;},0);return 'Premium Rate: '+t.toFixed(2)+'%';}}}},
+        scales:{x:{stacked:true,ticks:{font:{size:10}}},
+          y:{stacked:true,beginAtZero:true,title:{display:true,text:'% of OT trips',font:{size:10},color:'#7a8aab'},
+             ticks:{callback:function(v){return v+'%';},font:{size:10}}}}}});
+    };
   })();
 
   // ══════════════════════════════════════════════════════════════
@@ -2533,7 +2913,7 @@ function initInsights(D) {
     var th=el('s3-thead'),tb=el('s3-tbody'),obs=el('s3-obs');
     if(!th||!tb||!ins.act3_rows) return;
     th.innerHTML='<tr>'+TH('Month','left')
-      +TH('Total Trips')+TH('Reserve Trips','right',NAVY,'#fbd38d')
+      +TH('Total OT Trips')+TH('Reserve Trips','right',NAVY,'#fbd38d')
       +TH('MoM Change')+TH('MoM %')
       +TH('RF Rate','right',NAVY,'#fbd38d')+'</tr>';
     var html=''; var kRow=null;
@@ -2565,7 +2945,7 @@ function initInsights(D) {
     if(obs&&kRow){
       var firstRfRow=ins.act3_rows[0];
       obs.textContent=
-        'Reserve’s share of total trips moved from '+(firstRfRow?firstRfRow.rf_rate.toFixed(2)+'%':'-')
+        'Reserve’s share of total OT trips moved from '+(firstRfRow?firstRfRow.rf_rate.toFixed(2)+'%':'-')
         +' in '+(firstRfRow?firstRfRow.month:'-')+' to '+kRow.rf_rate.toFixed(2)+'% in '+kRow.month
         +' ('+P(kRow.rf_rate_rel_chg,1)+' relative change). '
         +'This confirms the period was operationally different from the baseline, '
@@ -2607,7 +2987,7 @@ function initInsights(D) {
       var rfR=kRow.rf_rel||0, pmR=kRow.pm_rel||0;
       var multiple=(pmR!=0&&rfR!=0)?Math.abs(pmR/rfR).toFixed(1):null;
       obs.textContent=
-        'Reserve’s share of total trips changed '+P(rfR,1)+' relative to its prior-month rate. '
+        'Reserve’s share of total OT trips changed '+P(rfR,1)+' relative to its prior-month rate. '
         +'Premium’s share changed '+P(pmR,1)+' — '
         +(multiple?multiple+'× the Reserve change. ':'significantly more. ')
         +'Volume alone cannot explain this gap. '
@@ -2718,7 +3098,7 @@ function initInsights(D) {
     var selVol=ins.act6_select&&ins.act6_select.selected==='vol';
     var rows=a.rows||[];
     var html='<table style="font-size:.8rem;border-collapse:collapse;max-width:720px;width:100%">'
-      +'<thead><tr>'+TH('Month','left')+TH('Total Trips')
+      +'<thead><tr>'+TH('Month','left')+TH('Total OT Trips')
       +TH('Expected Premium<br><span style="font-weight:400;font-size:.68rem">Total × '+a.pm_rate_pre.toFixed(2)+'% ('+a.pre_mo+' rate)</span>')
       +TH('Actual Premium','right',NAVY,'#9ae6b4')
       +TH('Shortfall')+TH('Short %')+'</tr></thead><tbody>';
@@ -2837,7 +3217,7 @@ function initInsights(D) {
       +'</tr></thead>'
       +'<tbody>'
       +'<tr><td style="padding:5px 10px;color:var(--gray3)">Scale factor used</td>'
-        +'<td style="padding:5px 10px;text-align:right;font-family:var(--font-mono)">'+b.vol_scale.toFixed(4)+'× (Total trips ratio)</td>'
+        +'<td style="padding:5px 10px;text-align:right;font-family:var(--font-mono)">'+b.vol_scale.toFixed(4)+'× (Total OT trips ratio)</td>'
         +'<td style="padding:5px 10px;text-align:right;font-family:var(--font-mono);border-left:2px solid var(--gray1)">'+b.rf_scale.toFixed(4)+'× (Reserve ratio)</td></tr>'
       +'<tr style="background:var(--gray0)"><td style="padding:5px 10px;color:var(--gray3)">Prior-month pay hours</td>'
         +'<td style="padding:5px 10px;text-align:right;font-family:var(--font-mono)">'+HR(b.pay_pre)+'</td>'
@@ -2913,10 +3293,12 @@ function initInsights(D) {
       btm.innerHTML=
         'Over '+(numMonths>1?numMonths+' '+monthWord+' since APU launched':'the first APU month')
         +', pilots collectively forfeited an estimated '
-        +'<span style="color:#f9a8d4">$'+a.cum_lost_comp.toLocaleString()+'</span>'
+        +'<span style="color:#f9a8d4">$'+Math.round(a.cum_lost_comp).toLocaleString()+'</span>'
         +' in incremental Premium compensation — '
-        +'representing <span style="color:#c4b5fd">$'+a.cum_union_loss.toLocaleString()+'</span>'
+        +'representing <span style="color:#c4b5fd">$'+Math.round(a.cum_union_loss).toLocaleString()+'</span>'
         +' in lost union revenue.';
+      var btmTop=el('ins-bottom-text-top');
+      if(btmTop) btmTop.innerHTML=btm.innerHTML;
     }
   })();
 }

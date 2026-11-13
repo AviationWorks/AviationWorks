@@ -20,8 +20,8 @@
         <p>Flight Data Analysis</p>
       </div>
       <div class="header-meta">
-        Last scrape: <strong>2026-11-06</strong><br>
-        Page generated: 2026-11-07 00:44 UTC
+        Data through: <strong>2026-10-31</strong><br>
+        Page generated: 2026-11-13 00:17 UTC
       </div>
     </div>
     <nav><a href="index.html">📈 OT Activity</a>
@@ -79,10 +79,10 @@
       <div class="card green">
         <div class="card-label">Premium Trips</div>
         <div class="card-value" id="pm-card-total">—</div>
-        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P</div>
+        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P/LA/AE</div>
       </div>
       <div class="card">
-        <div class="card-label">Total Trips</div>
+        <div class="card-label">Total OT Trips</div>
         <div class="card-value" id="pm-card-ot">—</div>
         <div class="card-sub">All codes, deduplicated</div>
       </div>
@@ -104,11 +104,12 @@
     </div>
 
     <h3 class="section-title">Monthly Premium Activity</h3>
-    <p class="note">Shows the number of Premium trips for each day of the selected month, stacked by code (PM, OG, PR, PH, P7, HP, 7P, LA, AE). Hover a bar to see the per-code breakdown and daily total.</p>
+    <p class="note">Shows the number of Premium trips for each day of the selected month, stacked by code (PM, OG, PR, PH, P7, HP, 7P, LA, AE). Hover a bar to see the per-code breakdown and daily total. Click a code in the legend to hide or show it. LA and AE (APU Premium) are striped green and purple.</p>
     <div class="chart-box">
       <div style="height:260px">
         <canvas id="pm-monthly-bar"></canvas>
       </div>
+      <div id="pm-code-key" class="code-key"></div>
     </div>
 
     <h3 class="section-title">Recent Premium Activity (60 days, all bases)</h3>
@@ -157,15 +158,16 @@
     </div>
 
     <h3 class="section-title" style="margin-top:16px">Premium Trips by Seniority Number</h3>
-    <p class="note">Premium trips per seniority number, plotted high-to-low and stacked by code (PM, OG, PR, PH, P7, HP, 7P, LA, AE). Hover for per-code breakdown and total. Hover for details.</p>
+    <p class="note">Premium trips per seniority number, plotted high-to-low as bars stacked by code (PM, OG, PR, PH, P7, HP, 7P, LA, AE). Hover for per-code breakdown and total. Click a code in the legend to hide or show it.</p>
     <div class="chart-box" style="margin-top:8px">
       <div style="height:260px">
         <canvas id="sen-chart"></canvas>
       </div>
+      <div id="sen-code-key" class="code-key"></div>
     </div>
 
     <h3 class="section-title">Pay Earned by Seniority Number</h3>
-    <p class="note">Total premium pay (HH:MM) per seniority number for the selected filters, sorted highest to lowest. Seniority numbers appearing in multiple bases show on separate rows.</p>
+    <p class="note">Total premium pay (HH:MM) per seniority number for the selected filters, sorted highest to lowest. Pay is credit &times; 1.5 for Premium at 50% (PM, PR, LA, AE), so a 10:30 trip pays 15:45; OG and other codes pay straight time. Seniority numbers appearing in multiple bases show on separate rows. Click a column header to sort.</p>
     <div class="data-table-wrap">
       <table>
         <thead><tr>
@@ -215,11 +217,14 @@
     </div>
 
     <h3 class="section-title" style="margin-top:18px">Month-over-Month Premium</h3>
-    <p class="note">Total Premium hours per month with change from prior month. Base/Aircraft/Seat/Division filters apply. Green = increase, red = decrease.</p>
+    <p class="note">Total Premium pay hours per month with change from prior month (PM, PR, LA and AE at 1.5&times;; OG and other codes at 1.0&times;). Base/Aircraft/Seat/Division filters apply to the chart and the table. Green = increase, red = decrease.</p>
+    <div class="chart-box" style="margin:8px 0 12px"><div style="height:180px">
+      <canvas id="pm-mom-chart"></canvas>
+    </div></div>
     <div id="pm-pay-delta-wrap" style="overflow-x:auto;margin-bottom:24px"></div>
 
     <h3 class="section-title">Pay Distribution by Bid Group</h3>
-    <p class="note">Premium hours broken down by bid group for the selected month and filters.</p>
+    <p class="note">Premium pay hours (1.5&times; for PM, PR, LA, AE) broken down by bid group for the selected month and filters.</p>
     <div class="chart-box" style="margin-top:8px">
       <div style="height:260px">
         <canvas id="pm-pay-filtered-bar"></canvas>

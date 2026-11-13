@@ -31,6 +31,28 @@
 }
 .insight-panel { display: none; }
 .insight-panel.active { display: block; }
+.ans-box { margin: 4px 0 10px; padding: 16px 20px; border-radius: var(--radius);
+  background: linear-gradient(135deg,#1a3a5c 0%,#2d1a5c 100%); border-left: 5px solid #7c3aed; color: #fff; }
+.ans-box .ans-label { font-size: .72rem; font-weight: 700; color: rgba(255,255,255,.6); letter-spacing: .08em;
+  text-transform: uppercase; margin-bottom: 8px; }
+.ans-box ul { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.6; }
+.ans-box li { margin: 3px 0; }
+.ans-box .ans-text { font-size: .95rem; line-height: 1.65; }
+.lookup-jump { display: inline-block; margin: 2px 0 10px; padding: 7px 14px; border-radius: 20px;
+  background: #15803d; color: #fff !important; font-weight: 700; font-size: .82rem; text-decoration: none; }
+.lookup-jump:hover { background: #166534; }
+.lookup-card { margin: 10px 0 6px; padding: 16px 18px; border-radius: var(--radius);
+  background: linear-gradient(135deg,#ecfdf5 0%,#f0f9ff 100%); border: 2px solid #15803d;
+  box-shadow: 0 2px 8px rgba(21,128,61,.12); scroll-margin-top: 80px; }
+.lookup-card .lookup-title { font-size: 1.05rem; font-weight: 800; color: #14532d; margin-bottom: 4px; }
+.lookup-card .lookup-sub { font-size: .8rem; color: var(--gray4); margin-bottom: 10px; }
+.lookup-card input { font-size: 1.15rem; font-weight: 700; padding: 8px 12px; width: 190px;
+  border: 2px solid #15803d; border-radius: 8px; }
+.method-box { margin-top: 22px; padding: 12px 16px; background: var(--gray0); border-radius: var(--radius);
+  border-left: 3px solid var(--gray2); }
+.method-box .method-label { font-size: .72rem; font-weight: 700; color: var(--gray3); letter-spacing: .06em;
+  text-transform: uppercase; margin-bottom: 6px; }
+.method-box ul { font-size: .78rem; color: var(--gray3); margin: 0; padding-left: 16px; line-height: 1.8; }
 .ins-badge-positive     { background: #d1fae5; color: #065f46; }
 .ins-badge-negative     { background: #fee2e2; color: #7f1d1d; }
 .ins-badge-neutral      { background: #e0e7ff; color: #1e3a8a; }
@@ -267,6 +289,15 @@ main {
 
 /* ── Data table ── */
 .data-table-wrap { overflow-x: auto; margin-bottom: 16px; }
+/* Code key under charts */
+.code-key { font-size: .76rem; color: var(--gray3); margin: 10px 2px 2px; line-height: 1.5; }
+.code-key-row { display: flex; gap: 8px; align-items: center; margin: 2px 0; }
+.code-key-sw { flex: 0 0 14px; height: 12px; border-radius: 2px; display: inline-block; }
+.code-key-code { font-family: var(--font-mono); font-weight: 700; color: var(--navy); min-width: 24px; }
+/* Sortable table headers */
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { text-decoration: underline; }
+th .sort-ind { font-size: .7em; margin-left: 4px; opacity: .85; }
 table {
   width: 100%;
   border-collapse: collapse;

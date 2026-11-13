@@ -20,8 +20,8 @@
         <p>Flight Data Analysis</p>
       </div>
       <div class="header-meta">
-        Last scrape: <strong>2026-11-06</strong><br>
-        Page generated: 2026-11-07 00:44 UTC
+        Data through: <strong>2026-10-31</strong><br>
+        Page generated: 2026-11-13 00:17 UTC
       </div>
     </div>
     <nav><a href="index.html">📈 OT Activity</a>
@@ -96,14 +96,14 @@
         <div class="card-sub">FOS add code = RF</div>
       </div>
       <div class="card">
-        <div class="card-label">Total Trips</div>
+        <div class="card-label">Total OT Trips</div>
         <div class="card-value" id="rf-card-ot">—</div>
         <div class="card-sub">All codes</div>
       </div>
       <div class="card green">
         <div class="card-label">Premium Trips</div>
         <div class="card-value" id="rf-card-pm">—</div>
-        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P</div>
+        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P/LA/AE</div>
       </div>
       <div class="card" style="border-top-color:#7c3aed">
         <div class="card-label">Aggressive Pickup</div>
@@ -123,6 +123,7 @@
       <div style="height:260px">
         <canvas id="rf-daily-bar"></canvas>
       </div>
+      <div id="rf-code-key" class="code-key"></div>
     </div>
 
     <h3 class="section-title">Recent Reserve Activity (60 days, all bases)</h3>
@@ -195,15 +196,16 @@
     </div>
 
     <h3 class="section-title" style="margin-top:16px">Reserve Trips by Seniority Number</h3>
-    <p class="note">Each point is one seniority number, plotted high-to-low. Large orange points exceed the upper 1.5&sigma; threshold (heavily used). Large blue points fall below the lower 1.5&sigma; threshold (lightly used). Points near the mean appear in amber.</p>
+    <p class="note">Each bar is one seniority number, plotted high-to-low. Orange bars exceed the upper 1.5&sigma; threshold (heavily used). Blue bars fall below the lower 1.5&sigma; threshold (lightly used). Bars near the mean appear in amber.</p>
     <div class="chart-box" style="margin-top:8px">
       <div style="height:260px">
         <canvas id="rfs-chart"></canvas>
       </div>
+      <div id="rfs-code-key" class="code-key"></div>
     </div>
 
     <h3 class="section-title">Reserve Usage by Seniority Number</h3>
-    <p class="note">Sorted by trip count descending. Z-scores below &minus;1.5 appear in blue (lightly used); z-scores above +1.5 appear in orange (heavily used). Pay reflects Reserve hours credited (HH:MM).</p>
+    <p class="note">Sorted by trip count descending. Z-scores below &minus;1.5 appear in blue (lightly used); z-scores above +1.5 appear in orange (heavily used). Pay reflects Reserve hours credited (HH:MM). Click a column header to sort.</p>
     <div class="data-table-wrap">
       <table>
         <thead><tr>
@@ -272,6 +274,9 @@
 
     <h3 class="section-title" style="margin-top:18px">Month-over-Month Reserve Hours</h3>
     <p class="note">Reserve trip counts and pay hours by month, each with change from prior month and trend direction. Green = increase, red = decrease. When trips and hours trend in opposite directions it may indicate a shift in trip length or pay rates.</p>
+    <div class="chart-box" style="margin:8px 0 12px"><div style="height:180px">
+      <canvas id="rf-mom-chart"></canvas>
+    </div></div>
     <div id="rf-pay-delta-wrap" style="overflow-x:auto;margin-bottom:24px"></div>
 
     <h3 class="section-title">Reserve Hours by Bid Group</h3>

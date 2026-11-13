@@ -20,8 +20,8 @@
         <p>Flight Data Analysis</p>
       </div>
       <div class="header-meta">
-        Last scrape: <strong>2026-11-06</strong><br>
-        Page generated: 2026-11-07 00:44 UTC
+        Data through: <strong>2026-10-31</strong><br>
+        Page generated: 2026-11-13 00:17 UTC
       </div>
     </div>
     <nav><a href="index.html">📈 OT Activity</a>
@@ -47,6 +47,21 @@
       <div style="font-weight:600;font-size:.85rem;color:var(--navy)">APU Impact on Premium</div>
       <div style="font-size:.75rem;color:var(--gray3);margin-top:2px">Does APU reduce Premium compensation? A step-by-step analysis.</div>
     </div>
+    <div id="topic-premium-who" class="insight-topic" onclick="showInsight('premium-who')"
+         style="padding:10px 14px;border-radius:var(--radius);cursor:pointer;border-left:3px solid var(--blue);background:var(--gray0);border-color:var(--gray1);margin-bottom:6px;opacity:.55">
+      <div style="font-weight:600;font-size:.85rem;color:var(--navy)">Who's getting Premium?</div>
+      <div style="font-size:.75rem;color:var(--gray3);margin-top:2px">Seniority, fleet, seat and the best months.</div>
+    </div>
+    <div id="topic-apu-who" class="insight-topic" onclick="showInsight('apu-who')"
+         style="padding:10px 14px;border-radius:var(--radius);cursor:pointer;border-left:3px solid var(--blue);background:var(--gray0);border-color:var(--gray1);margin-bottom:6px;opacity:.55">
+      <div style="font-weight:600;font-size:.85rem;color:var(--navy)">Who's getting APU?</div>
+      <div style="font-size:.75rem;color:var(--gray3);margin-top:2px">Is APU fairer than Premium?</div>
+    </div>
+    <div id="topic-premium-routes" class="insight-topic" onclick="showInsight('premium-routes')"
+         style="padding:10px 14px;border-radius:var(--radius);cursor:pointer;border-left:3px solid var(--blue);background:var(--gray0);border-color:var(--gray1);margin-bottom:6px;opacity:.55">
+      <div style="font-weight:600;font-size:.85rem;color:var(--navy)">Where Premium Comes From</div>
+      <div style="font-size:.75rem;color:var(--gray3);margin-top:2px">Usual route vs APU Premium (LA/AE).</div>
+    </div>
     <div style="padding:10px 14px;border-radius:var(--radius);border-left:3px solid var(--gray1);background:var(--gray0);margin-bottom:6px;opacity:.55">
       <div style="font-weight:600;font-size:.85rem;color:var(--gray3)">Reserve Demand Patterns</div>
       <div style="font-size:.75rem;color:var(--gray3);margin-top:2px">Coming — needs 3+ months</div>
@@ -61,15 +76,25 @@
   <div style="flex:1;min-width:300px">
   <div id="insight-apu-vs-pm" class="insight-panel">
 
-    <!-- headline -->
-    <div id="ins-headline" style="font-size:1.0rem;font-weight:700;color:var(--navy);line-height:1.5;margin-bottom:6px">Loading…</div>
+    <!-- Bottom Line (same as the box at the end) -->
+    <div id="ins-bottom-line-top" style="margin:0 0 8px;padding:20px 22px;border-radius:var(--radius);
+         background:linear-gradient(135deg,#1a3a5c 0%,#2d1a5c 100%);border-left:5px solid #7c3aed">
+      <div style="font-size:.72rem;font-weight:700;color:rgba(255,255,255,.6);letter-spacing:.08em;
+                  text-transform:uppercase;margin-bottom:10px">&#128269; Bottom Line</div>
+      <div id="ins-bottom-text-top" style="font-size:1.35rem;font-weight:700;color:#fff;line-height:1.5">Loading…</div>
+    </div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:20px;flex-wrap:wrap">
       <span id="ins-generated" style="font-size:.72rem;color:var(--gray3)"></span>
     </div>
 
     <!-- STEP 1 -->
     <h3 class="section-title">Step 1 — The Raw Data</h3>
-    <p class="note">Total Trip, Reserve, Premium, and APU Trip counts by month. The APU launch month is highlighted.</p>
+    <p class="note">Total OT Trip, Reserve, Premium and APU counts by month. The APU launch month is highlighted.</p>
+    <ul class="note" style="margin:4px 0 8px;padding-left:18px;line-height:1.7">
+      <li><strong>Total OT Trips</strong> = every trip that entered Open Time, not the whole bid package.</li>
+      <li>Every Premium, APU and Reserve trip passes through Open Time, so all of them are counted here.</li>
+      <li>APU Premium (LA, AE) counts as Premium; APU here means AL, AH and AG.</li>
+    </ul>
     <div style="overflow-x:auto;margin-bottom:8px">
       <table style="font-size:.8rem;border-collapse:collapse;width:100%">
         <thead id="s1-thead"></thead><tbody id="s1-tbody"></tbody>
@@ -80,7 +105,7 @@
     <!-- STEP 2 -->
     <h3 class="section-title">Step 2 — Premium Rate Over Time</h3>
     <p class="note">We calculate <strong>Premium Rate</strong> — Premium trips as a percentage of
-      all trips that month. This strips out scheduling volume: if a month simply had fewer flights
+      all OT trips that month. This strips out volume: if a month simply had fewer OT trips
       overall, all categories should shrink proportionally and the <em>rate</em> should hold steady.
       A falling rate means Premium shrank faster than the schedule.</p>
     <div style="overflow-x:auto;margin-bottom:8px">
@@ -89,7 +114,7 @@
       </table>
     </div>
     <canvas id="s2-chart" height="120" style="margin:12px 0 4px;max-width:600px;width:100%"></canvas>
-    <p class="note" id="s2-obs" style="margin-top:8px"></p>
+    <ul class="note" id="s2-obs" style="margin:8px 0 0;padding-left:18px;line-height:1.7"></ul>
 
     <!-- STEP 3 -->
     <h3 class="section-title">Step 3 — Reserve Rate Over Time</h3>
@@ -117,10 +142,10 @@
     <h3 class="section-title">Step 5 — Expected vs Actual: Volume Model</h3>
     <p class="note">We now quantify the gap, month by month. The <strong>Volume Model</strong> asks:
       if each month had simply maintained the last pre-APU month's Premium rate, how many Premium
-      trips would we expect? Expected = that month's total trips &times; the baseline Premium rate.
+      trips would we expect? Expected = that month's total OT trips &times; the baseline Premium rate.
       The chart plots the expected and actual Premium lines across every month — the vertical gap
       between the two lines is the shortfall. This is the most straightforward baseline: it assumes
-      every month is operationally identical to the baseline except for total trip count.</p>
+      every month is operationally identical to the baseline except for total OT trip count.</p>
     <div id="s5a-wrap" style="margin-bottom:8px"></div>
     <canvas id="s5a-chart" height="130" style="margin:12px 0 4px;max-width:640px;width:100%"></canvas>
     <p class="note" id="s5a-obs"></p>
@@ -195,6 +220,103 @@
     </div>
 
   </div><!-- /insight-apu-vs-pm -->
+
+  <div id="insight-premium-routes" class="insight-panel">
+    <h3 class="section-title" style="margin-top:0">Where Premium Comes From</h3>
+    <div class="ans-box"><div class="ans-label">&#128269; Bottom Line</div><div id="pr-bottom" class="ans-text"></div></div>
+    <p class="note">Premium as a % of OT trips each month, split by how it was awarded: the usual
+      route (PM, PR, OG) or APU Premium (LA, AE &mdash; Premium at 50% picked up through Aggressive Pickup).</p>
+    <div class="chart-box" style="margin:8px 0 12px"><div style="height:220px">
+      <canvas id="pr-chart"></canvas>
+    </div></div>
+    <div id="pr-wrap" style="overflow-x:auto;margin-bottom:8px"></div>
+    <ul id="pr-notes" class="note" style="margin:6px 0 0;padding-left:18px;line-height:1.7"></ul>
+  </div><!-- /insight-premium-routes -->
+
+  <div id="insight-premium-who" class="insight-panel">
+    <h3 class="section-title" style="margin-top:0">Who's getting Premium?</h3>
+    <div class="ans-box"><div class="ans-label">&#128269; Bottom Line</div><div id="pw-bottom" class="ans-text"></div></div>
+    <a href="#pw-lookup-card" class="lookup-jump">&#128270; Check your seniority number &rarr;</a>
+    <p class="note" id="pw-scope"></p>
+
+    <h3 class="section-title">Step 1 — Which seniority third gets it</h3>
+    <p class="note">Share of each status's Premium trips by seniority third. Even = 33% each. Tilt = senior share minus junior share.</p>
+    <div class="chart-box" style="margin:8px 0"><div style="height:180px"><canvas id="pw-s1-chart"></canvas></div></div>
+    <div id="pw-s1" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 2 — How concentrated it is</h3>
+    <p class="note" id="pw-s2-note"></p>
+    <div id="pw-s2" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 3 — Lineholder vs Reserve Premium</h3>
+    <p class="note">Lineholder = PM, LA. Reserve = PR, OG, AE. Share of each by seniority third.</p>
+    <div id="pw-s3" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 4 — What a pilot can expect per month</h3>
+    <p class="note">Average per pilot in each third, counting pilots who picked up none. Pay = paid hours (1.5&times; for PM, PR, LA, AE) &times; average hourly rate (CA $397.10, FO $231.70).</p>
+    <div id="pw-s4" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 5 — Stay, upgrade or switch aircraft?</h3>
+    <div id="pw-lookup-card" class="lookup-card">
+      <div class="lookup-title">&#128270; Find your number</div>
+      <div class="lookup-sub">Enter your seniority number to see which third you'd be in for each status today, and the average Premium there.</div>
+      <input id="pw-num" type="number" min="1" inputmode="numeric" placeholder="e.g. 12500">
+      <div id="pw-lookup" style="overflow-x:auto;margin-top:10px"></div>
+      <ul class="note" style="margin:8px 0 0;padding-left:18px;line-height:1.7">
+        <li>Premium only: the upgrade pay raise isn't included, and holding a seat depends on bids.</li>
+        <li>Averages include pilots who picked up none; your own results depend on how often you bid for it.</li>
+      </ul>
+    </div>
+
+    <h3 class="section-title">Step 6 — Best months</h3>
+    <p class="note">Average paid Premium hours per pilot each month, by seniority third (all four statuses).</p>
+    <div class="chart-box" style="margin:8px 0"><div style="height:220px"><canvas id="pw-s6-chart"></canvas></div></div>
+    <ul id="pw-s6-notes" class="note" style="margin:6px 0 0;padding-left:18px;line-height:1.7"></ul>
+
+    <div class="method-box">
+      <div class="method-label">Method &amp; limits</div>
+      <ul>
+        <li>Premium = PM, PR, OG, LA, AE (and the rare PH, P7, HP, 7P), by the trip's aircraft and seat. Not split by base yet.</li>
+        <li>Thirds = the PI-division pilots in each status on the latest seniority list, split by seniority number.</li>
+        <li>MyOT showed a different seniority numbering until mid-July 2026. For those months a pilot's third comes from their position among pilots seen in that status that month; checked on Aug&ndash;Oct, it matches the list 96% of the time.</li>
+        <li>Step 2 uses only months that match the list, so every pilot can be counted.</li>
+        <li>The latest month is provisional, and there is only one summer of data.</li>
+      </ul>
+    </div>
+  </div><!-- /insight-premium-who -->
+
+  <div id="insight-apu-who" class="insight-panel">
+    <h3 class="section-title" style="margin-top:0">Who's getting APU?</h3>
+    <div class="ans-box"><div class="ans-label">&#128269; Bottom Line</div><div id="aw-bottom" class="ans-text"></div></div>
+    <p class="note" id="aw-scope"></p>
+
+    <h3 class="section-title">Step 1 — APU vs Premium by seniority third</h3>
+    <p class="note">Share of each status's trips by seniority third. Even = 33% each. &ldquo;APU fairer&rdquo; = APU's tilt is at least 5 points lower than Premium's and the difference is statistically significant.</p>
+    <div class="chart-box" style="margin:8px 0"><div style="height:300px"><canvas id="aw-s1-chart"></canvas></div></div>
+    <div id="aw-s1" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 2 — How spread out it is</h3>
+    <p class="note" id="aw-s2-note"></p>
+    <div id="aw-s2" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Step 3 — What a pilot can expect per month</h3>
+    <p class="note">Average APU per pilot in each third, counting pilots who picked up none. Pay = paid hours (LA, AE at 1.5&times;) &times; average hourly rate (CA $397.10, FO $231.70).</p>
+    <div id="aw-s3" style="overflow-x:auto"></div>
+
+    <h3 class="section-title">Note — straight pay vs APU Premium</h3>
+    <p class="note">Senior third's share of each part of APU.</p>
+    <div id="aw-split" style="overflow-x:auto"></div>
+
+    <div class="method-box">
+      <div class="method-label">Method &amp; limits</div>
+      <ul>
+        <li>APU = AL, AH, AG (straight pay) plus LA, AE (APU Premium), as on the Aggressive Pickup tab. LA and AE also count as Premium, so the two overlap.</li>
+        <li>Same thirds and seniority method as &ldquo;Who's getting Premium?&rdquo;. Not split by base yet.</li>
+        <li>APU grew after launch (LA/AE began in August), so month-to-month changes reflect growth more than season.</li>
+      </ul>
+    </div>
+  </div><!-- /insight-apu-who -->
+
   </div><!-- /analysis panel -->
 </div>
 

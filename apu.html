@@ -20,8 +20,8 @@
         <p>Flight Data Analysis</p>
       </div>
       <div class="header-meta">
-        Last scrape: <strong>2026-11-06</strong><br>
-        Page generated: 2026-11-07 00:44 UTC
+        Data through: <strong>2026-10-31</strong><br>
+        Page generated: 2026-11-13 00:17 UTC
       </div>
     </div>
     <nav><a href="index.html">📈 OT Activity</a>
@@ -49,7 +49,7 @@
   <div class="tab-panel active" id="apu-tab-volume">
 
     <p style="font-size:.82rem;color:var(--gray3);margin:10px 0 14px">
-      <strong>When &amp; how much</strong> — daily Aggressive Pickup trip counts (AL, AH, AG)
+      <strong>When &amp; how much</strong> — daily Aggressive Pickup trip counts (AL, AH, AG, plus APU Premium LA and AE)
       over the selected month. APU was implemented in April so earlier months will show
       no data. The stacked bar chart breaks each day down by code.
     </p>
@@ -71,17 +71,17 @@
       <div class="card" style="border-top-color:#7c3aed">
         <div class="card-label">APU Trips</div>
         <div class="card-value" id="apu-card-total">—</div>
-        <div class="card-sub">FOS add codes = AL/AH/AG</div>
+        <div class="card-sub">FOS add codes = AL/AH/AG + LA/AE</div>
       </div>
       <div class="card">
-        <div class="card-label">Total Trips</div>
+        <div class="card-label">Total OT Trips</div>
         <div class="card-value" id="apu-card-ot">—</div>
         <div class="card-sub">All codes</div>
       </div>
       <div class="card green">
         <div class="card-label">Premium Trips</div>
         <div class="card-value" id="apu-card-pm">—</div>
-        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P</div>
+        <div class="card-sub">FOS add codes = PM/OG/PR/PH/P7/HP/7P/LA/AE</div>
       </div>
       <div class="card orange">
         <div class="card-label">Reserve Trips</div>
@@ -96,13 +96,14 @@
     </div>
 
     <h3 class="section-title">Monthly APU Activity</h3>
-    <p class="note">Daily APU trips for the selected month, stacked by code (AL, AH, AG). Hover a bar to see per-code breakdown and daily total.</p>
+    <p class="note">Daily APU trips for the selected month, stacked by code (AL, AH, AG, LA, AE). LA and AE are APU Premium &mdash; Premium at 50% picked up through Aggressive Pickup &mdash; striped green and purple. They are also counted in the Premium Trips card and on the Premium tab. Hover a bar to see per-code breakdown and daily total. Click a code in the legend to hide or show it.</p>
     <div class="chart-box"><div style="height:260px">
       <canvas id="apu-monthly-bar"></canvas>
-    </div></div>
+    </div>
+    <div id="apu-code-key" class="code-key"></div></div>
 
     <h3 class="section-title">Recent APU Activity (60 days, all bases)</h3>
-    <p class="note">60-day rolling view of total daily APU trips across all bases — unfiltered. Earlier months will be zero as APU was implemented in April.</p>
+    <p class="note">60-day rolling view of total daily APU trips (including LA/AE) across all bases — unfiltered. Earlier months will be zero as APU was implemented in April.</p>
     <div class="chart-box">
       <div style="height:90px"><canvas id="apu-sparkline"></canvas></div>
       <div class="note" style="margin-top:4px">
@@ -120,7 +121,7 @@
     <p style="font-size:.82rem;color:var(--gray3);margin:10px 0 14px">
       <strong>Who &amp; how much</strong> — which seniority numbers are receiving Aggressive
       Pickup trips in the selected month, ranked by trip count. The stacked line chart
-      breaks each seniority number down by code (AL, AH, AG).
+      breaks each seniority number down by code (AL, AH, AG, LA, AE).
     </p>
 
     <div class="filter-bar" style="margin-top:0">
@@ -137,13 +138,14 @@
     </div>
 
     <h3 class="section-title" style="margin-top:16px">APU Trips by Seniority Number</h3>
-    <p class="note">APU trips per seniority number, plotted high-to-low and stacked by code (AL, AH, AG). Hover for per-code breakdown and total.</p>
+    <p class="note">APU trips per seniority number, plotted high-to-low as bars stacked by code (AL, AH, AG, LA, AE). Hover for per-code breakdown and total. Click a code in the legend to hide or show it.</p>
     <div class="chart-box" style="margin-top:8px"><div style="height:260px">
       <canvas id="apus-chart"></canvas>
-    </div></div>
+    </div>
+    <div id="apus-code-key" class="code-key"></div></div>
 
     <h3 class="section-title">Pay Earned by Seniority Number</h3>
-    <p class="note">Total APU pay (HH:MM) per seniority number for the selected filters, sorted highest to lowest.</p>
+    <p class="note">Total APU pay (HH:MM) per seniority number for the selected filters, sorted by trip count. LA and AE pay credit &times; 1.5 (Premium at 50%), so a 10:30 trip pays 15:45; AL, AH and AG pay straight time. Click a column header to sort.</p>
     <div class="data-table-wrap">
       <table>
         <thead><tr>
@@ -186,11 +188,14 @@
     </div>
 
     <h3 class="section-title" style="margin-top:18px">Month-over-Month APU</h3>
-    <p class="note">Total APU hours per month with change from prior month. Base/Aircraft/Seat/Division filters apply. Green = increase, red = decrease. Months prior to April will show zero.</p>
+    <p class="note">Total APU pay hours per month (including LA/AE at 1.5&times;) with change from prior month. Base/Aircraft/Seat/Division filters apply to the chart and the table. Green = increase, red = decrease. Months prior to April will show zero.</p>
+    <div class="chart-box" style="margin:8px 0 12px"><div style="height:180px">
+      <canvas id="apu-mom-chart"></canvas>
+    </div></div>
     <div id="apu-pay-delta-wrap" style="overflow-x:auto;margin-bottom:24px"></div>
 
     <h3 class="section-title">Pay Distribution by Bid Group</h3>
-    <p class="note">APU hours broken down by bid group for the selected month and filters, sorted highest to lowest.</p>
+    <p class="note">APU pay hours (including LA/AE at 1.5&times;) broken down by bid group for the selected month and filters, sorted highest to lowest.</p>
     <div class="chart-box" style="margin-top:8px"><div style="height:260px">
       <canvas id="apu-pay-filtered-bar"></canvas>
     </div></div>
